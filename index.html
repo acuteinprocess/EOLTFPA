@@ -32,8 +32,8 @@ const FT0={'Sanden Vikas':['{PART}/{REV}${N6}${DATE}${T}'],'TACO Air':['{PART}/{
 const FM=c=>(S.fmt&&S.fmt[c])||FT0[c]||[];
 const dv=(d,m,y)=>{const t=new Date(y,m-1,d);return t.getFullYear()==y&&t.getMonth()==m-1&&t.getDate()==d};
 const esc=s=>s.replace(/[^A-Za-z0-9 ]/g,c=>'\\'+c);
-const ZS={DATE:3,D6:3,T:3,MY:2};
-function tplRx(t,p,lo){const g=[],pt=core(p.no);const s=t.replace(/[{]([A-Za-z0-9*]+)[}]|([^{]+)/g,(m,k,l)=>{if(l)return esc(l);g.push(k);const n=k.match(/^N([0-9]+)$/);if(n)return '([0-9]{'+n[1]+'})';return ({PART:lo?'(.+?)':'('+esc(pt)+')',PART13:lo?'(.{13})':'('+esc(pt.padStart(13,'0'))+')',REV:lo||!p.rev?'([A-Z0-9]{1,2})':'('+esc(p.rev)+')',DATE:'([0-9]{2})/([0-9]{2})/([0-9]{4})',D6:'([0-9]{2})([0-9]{2})([0-9]{2})',T:'([0-9]{2}):([0-9]{2}):([0-9]{2})',MY:'([0-9]{2})([0-9]{2})',SV:'([A-Z][0-9])',W:'([^$]+)'})[k]||'(.+)'});return {rx:new RegExp('^'+s+'$'),g}}
+const ZS={DATE:3,DATED:3,DATEH:3,D6:3,D8:3,T:3,MY:2};
+function tplRx(t,p,lo){const g=[],pt=core(p.no);const s=t.replace(/[{]([A-Za-z0-9*]+)[}]|([^{]+)/g,(m,k,l)=>{if(l)return esc(l);g.push(k);const n=k.match(/^N([0-9]+)$/);if(n)return '([0-9]{'+n[1]+'})';return ({PART:lo?'(.+?)':'('+esc(pt)+')',PART13:lo?'(.{13})':'('+esc(pt.padStart(13,'0'))+')',REV:lo||!p.rev?'([A-Z0-9]{1,2})':'('+esc(p.rev)+')',DATE:'([0-9]{2})/([0-9]{2})/([0-9]{4})',DATED:'([0-9]{2})[.]([0-9]{2})[.]([0-9]{4})',DATEH:'([0-9]{2})-([0-9]{2})-([0-9]{4})',D8:'([0-9]{2})([0-9]{2})([0-9]{4})',D6:'([0-9]{2})([0-9]{2})([0-9]{2})',T:'([0-9]{2}):([0-9]{2}):([0-9]{2})',MY:'([0-9]{2})([0-9]{2})',SV:'([A-Z][0-9])',W:'([^$]+)'})[k]||'(.+)'});return {rx:new RegExp('^'+s+'$'),g}}
 
 const K='eolt_fpa_v2';let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S){S={pw:'1234',who:[],parts:[],rec:[],aud:[]};for(const c in C)C[c].split(' ').forEach(p=>S.parts.push({no:p,cust:c,len:LN(c,p),st:'pending'}))}
@@ -46,16 +46,23 @@ const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}post({st
 const $=id=>document.getElementById(id),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const core=p=>p.replace(/-(LH|RH)$/,'').toUpperCase(),nz=s=>s.toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/[^A-Z0-9]/g,'');
 const P=()=>S.parts.find(p=>p.no==U.part),now=()=>new Date().toLocaleString('en-GB');
-const nm=k=>/^N/.test(k)?'Serial no.':({PART:'Part no.',PART13:'Part no.',REV:'Revision',DATE:'Date',D6:'Date',T:'Time',MY:'Mfg month/year',W:'Supplier part no.','*':'Description'}[k]||'Field');
-const alts=t=>{const v=t.v;if(t.k=='DATE'){const a=v.split('/');return [v,a[0]+'/'+a[1]+'/'+a[2].slice(2)]}if(t.k=='D6')return [v,v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4)];return [v]};
+const nm=k=>/^N/.test(k)?'Serial no.':({PART:'Part no.',PART13:'Part no.',REV:'Revision',DATE:'Date',DATED:'Date',DATEH:'Date',D6:'Date',D8:'Date',T:'Time',MY:'Mfg month/year',W:'Supplier part no.','*':'Description'}[k]||'Field');
+const alts=t=>{const v=t.v;if(/^(DATE[DH]?|D6|D8)$/.test(t.k)){const g=v.replace(/[^0-9]/g,''),dd=g.slice(0,2),mm=g.slice(2,4),yy=g.slice(4),y2=yy.slice(-2),y4=yy.length==2?'20'+yy:yy;return [v,dd+'/'+mm+'/'+y2,dd+'/'+mm+'/'+y4,dd+mm+y2,dd+mm+y4]}return [v]};
 function tplChk(p,q,tp,bd){const A=tplRx(tp,p,0),m=A.rx.exec(q),e=[],d=new Date(),N=[d.getDate(),d.getMonth()+1,d.getFullYear()];
-if(!m){const B=tplRx(tp,p,1),l=B.rx.exec(q);if(!l)return ['QR does not match the master format'];let i=1;B.g.forEach(k=>{if((k=='PART'||k=='PART13')&&l[i].replace(/^0+/,'')!=core(p.no).replace(/^0+/,''))e.push('QR has part no. '+l[i]+', master is '+core(p.no));if(k=='REV'&&p.rev&&l[i]!=p.rev)e.push('QR has revision '+l[i]+', master revision is '+p.rev);i+=ZS[k]||1});return e.length?e:['QR does not match the master format']}
-let i=1;A.g.forEach(k=>{if(k=='DATE'||k=='D6'){const a=+m[i],b=+m[i+1],c=+m[i+2]+(k=='D6'?2000:0),s=m[i]+'/'+m[i+1]+'/'+m[i+2];if(!dv(a,b,c))e.push('QR date is invalid ('+s+')');else if(!bd&&(a!=N[0]||b!=N[1]||c!=N[2]))e.push('QR date '+s+' is not today')}
+if(!m){const B=tplRx(tp,p,1),l=B.rx.exec(q);if(!l)return [fmtMsg(p,tp,q)];let i=1;B.g.forEach(k=>{if((k=='PART'||k=='PART13')&&l[i].replace(/^0+/,'')!=core(p.no).replace(/^0+/,''))e.push('QR has part no. '+l[i]+', master is '+core(p.no));if(k=='REV'&&p.rev&&l[i]!=p.rev)e.push('QR has revision '+l[i]+', master revision is '+p.rev);i+=ZS[k]||1});return e.length?e:[fmtMsg(p,tp,q)]}
+let i=1;A.g.forEach(k=>{if(/^(DATE[DH]?|D6|D8)$/.test(k)){const a=+m[i],b=+m[i+1],c=+m[i+2]+(k=='D6'?2000:0),s=m[i]+'/'+m[i+1]+'/'+m[i+2];if(!dv(a,b,c))e.push('QR date is invalid ('+s+')');else if(!bd&&(a!=N[0]||b!=N[1]||c!=N[2]))e.push('QR date '+s+' is not today')}
 if(k=='T'&&(+m[i]>23||+m[i+1]>59||+m[i+2]>59))e.push('QR time is invalid');
 if(k=='MY'){if(+m[i]<1||+m[i]>12)e.push('QR manufacturing month is invalid');else if(!bd&&(+m[i]!=N[1]||+m[i+1]!=N[2]%100))e.push('QR manufacturing month/year '+m[i]+'/'+m[i+1]+' is not the current month')}
 i+=ZS[k]||1});return e}
-function parseT(p,q,tp){const A=tplRx(tp,p,0),m=A.rx.exec(q);if(!m)return null;let i=1;return A.g.map(k=>{const z=ZS[k]||1;let v;if(k=='DATE')v=m[i]+'/'+m[i+1]+'/'+m[i+2];else if(k=='D6'||k=='MY')v=m.slice(i,i+z).join('');else if(k=='T')v=m.slice(i,i+3).join(':');else v=m[i];i+=z;return {k,v}})}
-const segTpl=(s,pt)=>{if(s==pt)return '{PART}';const m=s.match(/^(.+)\/([A-Z0-9]{1,2})$/);if(m&&m[1]==pt)return '{PART}/{REV}';if(/^[0-9]{2}\/[0-9]{2}\/[0-9]{4}$/.test(s))return '{DATE}';if(/^[0-9]{2}:[0-9]{2}:[0-9]{2}$/.test(s))return '{T}';if(/^[0-9]{4,}$/.test(s))return '{N'+s.length+'}';return s};
+const dsc=pc=>{if(pc[0]!='{')return 'the fixed text "'+pc+'"';const k=pc.replace(/[{}]/g,''),n=k.match(/^N([0-9]+)$/);if(n)return 'a serial no. of exactly '+n[1]+' digits';return ({PART:'the part no.',PART13:'the part no.',REV:'the revision',DATE:'a date as dd/mm/yyyy',DATED:'a date as dd.mm.yyyy',DATEH:'a date as dd-mm-yyyy',D6:'a date as ddmmyy (6 digits)',D8:'a date as ddmmyyyy (8 digits)',T:'a time as hh:mm:ss',MY:'month/year as mmyy (4 digits)',W:'the supplier part no.','*':'the description'})[k]||k};
+function fmtMsg(p,tp,q){const pcs=tp.match(/[{][A-Za-z0-9*]+[}]|[^{]+/g)||[],st=[];let rx='',n=0;
+for(let k=0;k<pcs.length;k++){st.push(n);const src=tplRx(pcs[k],p,0).rx.source.slice(1,-1),m=new RegExp('^'+rx+src).exec(q);
+if(!m){const j=pcs[k][0]!='{'&&k>0?k-1:k,seg=q.slice(st[j]).split('$')[0].slice(0,25);return 'Wrong format: expected '+dsc(pcs[j])+', found "'+seg+'" ('+seg.length+' characters)'}
+rx+=src;n=m[0].length}
+return n<q.length?'QR has extra characters at the end: "'+q.slice(n,n+20)+'"':'QR does not match the master format'}
+function parseT(p,q,tp){const A=tplRx(tp,p,0),m=A.rx.exec(q);if(!m)return null;let i=1;return A.g.map(k=>{const z=ZS[k]||1;let v;if(k=='DATE')v=m[i]+'/'+m[i+1]+'/'+m[i+2];else if(k=='DATED')v=m.slice(i,i+3).join('.');else if(k=='DATEH')v=m.slice(i,i+3).join('-');else if(k=='D6'||k=='D8'||k=='MY')v=m.slice(i,i+z).join('');else if(k=='T')v=m.slice(i,i+3).join(':');else v=m[i];i+=z;return {k,v}})}
+const segTpl=(s,pt)=>{if(s==pt)return '{PART}';const m=s.match(/^(.+)\/([A-Z0-9]{1,2})$/);if(m&&m[1]==pt)return '{PART}/{REV}';if(/^[0-9]{2}\/[0-9]{2}\/[0-9]{4}$/.test(s))return '{DATE}';if(/^[0-9]{2}:[0-9]{2}:[0-9]{2}$/.test(s))return '{T}';if(/^[0-9]{2}[.][0-9]{2}[.][0-9]{4}$/.test(s))return '{DATED}';if(/^[0-9]{2}-[0-9]{2}-[0-9]{4}$/.test(s))return '{DATEH}';if(/^[0-9]{8}$/.test(s)&&rec(+s.slice(0,2),+s.slice(2,4),+s.slice(4)))return '{D8}';if(/^[0-9]{6}$/.test(s)&&rec(+s.slice(0,2),+s.slice(2,4),2000+ +s.slice(4)))return '{D6}';if(/^[0-9]{4,}$/.test(s))return '{N'+s.length+'}';return s};
+const rec=(d,m,y)=>dv(d,m,y)&&Math.abs(new Date(y,m-1,d)-Date.now())<4e10;
 function autoTpl(q,pt){const nr=s=>s.replace(/[0-9]{4,}/g,m=>'{N'+m.length+'}');if(q.includes('$'))return q.split('$').map(s=>segTpl(s,pt)).join('$');const i=q.indexOf(pt);return i<0?nr(q):q.slice(0,i)+'{PART}'+nr(q.slice(i+pt.length))}
 function analyze(p,q){const pp={...p,rev:''},w=[];let tp=null;for(const t of FM(p.cust)){if(parseT(pp,q,t)){tp=t;break}}
 if(!tp){if(FM(p.cust).length)w.push('This QR does not match the known '+p.cust+' format. Check the label and the part number before saving.');tp=autoTpl(q,core(p.no))}
@@ -66,6 +73,7 @@ function chk(p,q,bd){if(!p.m)return ['Master is not set for this part. Ask QA to
 if(/[^\x20-\x7E]/.test(q))x.push('QR contains non-English or hidden characters');
 if(p.len&&q.length!=p.len)x.push('QR has '+q.length+' characters, customer requires '+p.len);
 tplChk(p,q,p.m.tpl,bd).forEach(e=>x.push(e));
+const f0=parseT({...p,rev:''},p.m.qr,p.m.tpl),f1=parseT(p,q,p.m.tpl);if(f0&&f1)f0.forEach((t,i)=>{if(['W','*','SV'].includes(t.k)&&f1[i]&&f1[i].v!==t.v)x.push(nm(t.k)+' is "'+f1[i].v+'", master is "'+t.v+'"')});
 if(!bd&&S.rec.some(r=>r.part==p.no&&r.mode=='FPA'&&r.res=='OK'&&r.qr==q))x.push('This label was already scanned (duplicate)');return x}
 function labStatus(p,q,txt){const f=parseT(p,q,p.m.tpl)||[],T=nz(txt||'');return p.m.lab.map(i=>f[i]).filter(Boolean).map(t=>({n:nm(t.k),v:t.v,ok:!!T&&alts(t).some(a=>T.includes(nz(a)))}))}
 function rs(){U.q='';U.pt='';U.lbl='';U.res=null;U.an=null;U.lab={};U.msg=''}
